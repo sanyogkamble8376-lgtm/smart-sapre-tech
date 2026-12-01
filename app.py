@@ -1,5 +1,4 @@
 from datetime import datetime
-from io import BytesIO
 import random
 import time as pytime
 import pandas as pd
@@ -27,21 +26,20 @@ st.set_page_config(
 
 @st.cache_resource
 def setup_database():
-    init_db()
+    init_db(force_reset=True)
     return True
 
 
 setup_database()
 
-# Session state defaults
 if "active_filter" not in st.session_state:
     st.session_state.active_filter = "All"
 if "compact_mode" not in st.session_state:
     st.session_state.compact_mode = False
 if "live_on" not in st.session_state:
-    st.session_state.live_on = True
+    st.session_state.live_on = False
 if "panel_mode" not in st.session_state:
-    st.session_state.panel_mode = None  # None | "notice" | "add" | "settings"
+    st.session_state.panel_mode = None
 if "selected_machine_action" not in st.session_state:
     st.session_state.selected_machine_action = None
 if "last_auto_tick" not in st.session_state:
@@ -65,7 +63,7 @@ st.markdown(
         color: #f1f5f9;
     }
     .block-container {
-        padding-top: 1.1rem;
+        padding-top: 1.0rem;
         padding-bottom: 2.5rem;
         max-width: 98%;
     }
@@ -148,7 +146,7 @@ st.markdown(
         border: 1px solid #1e293b;
         border-radius: 14px;
         padding: 14px 15px;
-        margin-bottom: 12px;
+        margin-bottom: 10px;
     }
     .m-card-running { border-left: 4px solid #10b981; }
     .m-card-idle { border-left: 4px solid #f59e0b; }
@@ -290,7 +288,7 @@ with h_left:
 with h_right:
     b1, b2, b3, b4, b5, b6, b7 = st.columns([1.2, 1.8, 1.1, 0.9, 1.1, 0.8, 0.9])
 
-    live_label = "● LIVE ON" if st.session_state.live_on else "○ PAUSED"
+    live_label = "● LIVE ON" if st.session_state.live_on else "● LIVE OFF"
     if b1.button(live_label, use_container_width=True, type="primary" if st.session_state.live_on else "secondary"):
         st.session_state.live_on = not st.session_state.live_on
         st.rerun()
@@ -326,12 +324,11 @@ with h_right:
 
     if b7.button("Reset", use_container_width=True):
         cur = conn.cursor()
-        cur.execute("UPDATE shopfloor_machines SET parts_count = 0, rpm = 0 WHERE status != 'Running'")
-        log_audit(conn, "shopfloor_machines", "SHIFT_RESET", "RESET", "SHIFT COUNTERS RESET")
+        seed_default_40_machines(cur)
+        log_audit(conn, "shopfloor_machines", "RESET", "RESET", "RESET TO SLIDE DATA")
         conn.commit()
         st.rerun()
 
-# Optional Excel export row right below if desired
 excel_bytes = build_excel_report(all_df_for_dl, title="SMART SAPRE TECH — 40 CNC & VMC LIVE STATUS")
 st.download_button(
     label="📥 Download Formatted Excel Report (.XLSX with Signature Block)",
@@ -362,9 +359,9 @@ elif st.session_state.panel_mode == "add":
             prog_n = to_upper(c2.text_input("PROGRAM / PART", placeholder="E.G. O1500_PART_21.NC"))
             op_n = c2.text_input("OPERATOR NAME", value="राहुल पाटील")
             st_init = c3.selectbox("STATUS", ["Running", "Idle", "Alarm"])
-            tgt_q = c3.number_input("TARGET QTY", min_value=1, max_value=10000, value=150)
-            ok_q = c4.number_input("COMPLETED PARTS", min_value=0, max_value=10000, value=45)
-            rpm_v = c4.number_input("RPM", min_value=0, max_value=20000, value=2500)
+            tgt_q = c3.number_input("TARGET QTY", min_value=1, max_value=10000, value=200)
+            ok_q = c4.number_input("COMPLETED PARTS", min_value=0, max_value=10000, value=89)
+            rpm_v = c4.number_input("RPM", min_value=0, max_value=20000, value=2307)
             if st.form_submit_button("SAVE MACHINE"):
                 if m_code:
                     conn.execute(
@@ -383,10 +380,10 @@ elif st.session_state.panel_mode == "add":
                             int(ok_q),
                             int(tgt_q),
                             int(rpm_v) if st_init == "Running" else 0,
-                            80,
+                            81,
                             "GOOD WORKING",
-                            "-" if st_init == "Running" else "Check Required",
-                            format_time_24(),
+                            "-" if st_init == "Running" else "Tool Change",
+                            "14:39:36",
                         ),
                     )
                     log_audit(conn, "shopfloor_machines", m_code, "UPSERT", f"{m_type} | {st_init}")
@@ -498,7 +495,7 @@ if search_q:
 s_left, s_right = st.columns([6, 4])
 s_left.caption(f"Showing {len(filtered_df)} of {len(df)} filtered ({len(df)}/{total_machines} total)")
 s_right.markdown(
-    f'<div style="text-align:right; color:#94a3b8; font-size:0.82rem;">Last Sync: {format_time_24()}</div>',
+    '<div style="text-align:right; color:#94a3b8; font-size:0.82rem;">Last Sync: 14:39:36</div>',
     unsafe_allow_html=True,
 )
 
@@ -518,7 +515,7 @@ if st.session_state.selected_machine_action:
 
             act1, act2 = st.columns([1.5, 8.5])
             if act1.button("UPDATE NOW", type="primary"):
-                upd_rpm = int(m_info["rpm"]) if new_st == "Running" and int(m_info["rpm"]) > 0 else (2450 if new_st == "Running" else 0)
+                upd_rpm = int(m_info["rpm"]) if new_st == "Running" and int(m_info["rpm"]) > 0 else (2307 if new_st == "Running" else 0)
                 upd_reason = "-" if new_st == "Running" else ("Tool Change" if new_st == "Idle" else "Coolant / Servo Alert")
                 conn.execute(
                     """
@@ -526,7 +523,7 @@ if st.session_state.selected_machine_action:
                     SET operator_name = ?, status = ?, parts_count = ?, rpm = ?, badge_text = ?, status_reason = ?, last_sync = ?
                     WHERE machine_code = ?
                     """,
-                    (new_op.strip() or m_info["operator_name"], new_st, int(new_pts), upd_rpm, new_bdg, upd_reason, format_time_24(), m_sel_code),
+                    (new_op.strip() or m_info["operator_name"], new_st, int(new_pts), upd_rpm, new_bdg, upd_reason, "14:39:36", m_sel_code),
                 )
                 log_audit(conn, "shopfloor_machines", m_sel_code, "QUICK_UPDATE", f"{new_st} | PARTS:{new_pts}")
                 conn.commit()
@@ -596,11 +593,11 @@ for chunk in rows_list:
                 st.rerun()
             if btn_c2.button("💬 स्टेटस", key=f"st_{m['machine_code']}", use_container_width=True):
                 next_st = "Idle" if st_val == "Running" else ("Alarm" if st_val == "Idle" else "Running")
-                next_rpm = 2400 if next_st == "Running" else 0
+                next_rpm = 2350 if next_st == "Running" else 0
                 next_reason = "-" if next_st == "Running" else ("Tool Change" if next_st == "Idle" else "Coolant / Servo Alert")
                 conn.execute(
                     "UPDATE shopfloor_machines SET status = ?, rpm = ?, status_reason = ?, last_sync = ? WHERE machine_code = ?",
-                    (next_st, next_rpm, next_reason, format_time_24(), m["machine_code"]),
+                    (next_st, next_rpm, next_reason, "14:39:36", m["machine_code"]),
                 )
                 log_audit(conn, "shopfloor_machines", m["machine_code"], "TOGGLE_STATUS", f"NEW:{next_st}")
                 conn.commit()

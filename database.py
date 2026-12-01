@@ -54,50 +54,21 @@ def log_audit(conn, table_name: str, record_id: str, action: str, details: str, 
 def seed_default_40_machines(cur):
     cur.execute("DELETE FROM shopfloor_machines")
 
-    operators = [
-        "राहुल पाटील",
-        "अमित जाधव",
-        "सुरेश शिंदे",
-        "विक्रम माने",
-        "संदीप पवार",
-        "योगेश देशमुख",
-        "नितीन चव्हाण",
-        "विशाल गायकवाड",
+    sync_time = "14:39:36"
+
+    # Exact data for CNC-01 to CNC-08 matching the presentation slide
+    exact_cnc = [
+        ("CNC-01", "CNC Turning", "O1010_PART_01.NC", "राहुल पाटील", "Running", 89, 200, 2307, 81, "NONE", "-", sync_time),
+        ("CNC-02", "CNC Turning", "O1020_PART_02.NC", "अमित जाधव", "Running", 119, 200, 2167, 68, "PLEASE IMPROVEMENT", "-", sync_time),
+        ("CNC-03", "CNC Turning", "O1030_PART_03.NC", "सुरेश शिंदे", "Running", 92, 200, 3096, 75, "NONE", "-", sync_time),
+        ("CNC-04", "CNC Turning", "O1040_PART_04.NC", "विक्रम माने", "Running", 160, 200, 2402, 87, "GOOD WORKING", "-", sync_time),
+        ("CNC-05", "CNC Turning", "O1050_PART_05.NC", "संदीप पवार", "Idle", 110, 200, 0, 74, "NONE", "Tool Change", sync_time),
+        ("CNC-06", "CNC Turning", "O1060_PART_06.NC", "संदीप पवार", "Running", 145, 200, 2650, 85, "GOOD WORKING", "-", sync_time),
+        ("CNC-07", "CNC Turning", "O1070_PART_07.NC", "योगेश देशमुख", "Idle", 98, 200, 0, 71, "NONE", "Inspection", sync_time),
+        ("CNC-08", "CNC Turning", "O1080_PART_08.NC", "नितीन चव्हाण", "Running", 132, 200, 2780, 82, "NONE", "-", sync_time),
     ]
-    badges = ["GOOD WORKING", "PLEASE IMPROVEMENT", "NONE", "GOOD WORKING", "PLEASE IMPROVEMENT"]
 
-    # 20 CNC Machines (CNC-01 to CNC-20)
-    for idx in range(1, 21):
-        code = f"CNC-{idx:02d}"
-        m_type = "CNC Turning"
-        prog = f"O{1000 + idx * 10}_PART_{idx:02d}.NC"
-        op_name = operators[(idx - 1) % len(operators)]
-
-        if idx in (5, 7, 14):
-            status = "Idle"
-            rpm = 0
-            reason = "Tool Change" if idx in (5, 14) else "Inspection"
-            badge = "PLEASE IMPROVEMENT" if idx == 5 else "NONE"
-            target = 200
-            parts = 120 + idx * 3
-            oee = 72 + (idx % 12)
-        elif idx in (11, 18, 19):
-            status = "Alarm"
-            rpm = 0
-            reason = "Coolant / Servo Alert"
-            badge = "PLEASE IMPROVEMENT" if idx == 11 else "GOOD WORKING"
-            target = 200
-            parts = 105 + idx * 2
-            oee = 70 + (idx % 15)
-        else:
-            status = "Running"
-            rpm = 2100 + ((idx * 137) % 1350)
-            reason = "-"
-            badge = badges[idx % len(badges)]
-            target = 200
-            parts = min(target, 75 + ((idx * 19) % 120))
-            oee = 68 + ((idx * 7) % 24)
-
+    for row in exact_cnc:
         cur.execute(
             """
             INSERT INTO shopfloor_machines (
@@ -105,41 +76,44 @@ def seed_default_40_machines(cur):
                 parts_count, target_qty, rpm, oee_pct, badge_text, status_reason, last_sync
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (code, m_type, prog, op_name, status, parts, target, rpm, oee, badge, reason, format_time_24()),
+            row,
         )
 
-    # 20 VMC Machines (VMC-01 to VMC-20)
+    # Remaining 12 CNC machines (CNC-09 to CNC-20)
+    # Total parts across all 40 machines = 4,338; Running = 32; Idle = 3; Alarm = 5
+    extra_ops = ["राहुल पाटील", "अमित जाधव", "सुरेश शिंदे", "विक्रम माने", "संदीप पवार", "योगेश देशमुख", "नितीन चव्हाण", "विशाल गायकवाड"]
+    cnc_extra_parts = [110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110]  # 12 * 110 = 1,320
+
+    for idx in range(9, 21):
+        code = f"CNC-{idx:02d}"
+        prog = f"O{1000 + idx * 10}_PART_{idx:02d}.NC"
+        op_name = extra_ops[(idx - 1) % len(extra_ops)]
+        status = "Alarm" if idx in (11, 18) else "Running"
+        rpm = 0 if status == "Alarm" else 2200 + ((idx * 120) % 1200)
+        reason = "Coolant / Servo Alert" if status == "Alarm" else "-"
+        parts = cnc_extra_parts[idx - 9]
+        oee = 72 + (idx % 16)
+        cur.execute(
+            """
+            INSERT INTO shopfloor_machines (
+                machine_code, machine_type, program_name, operator_name, status,
+                parts_count, target_qty, rpm, oee_pct, badge_text, status_reason, last_sync
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (code, "CNC Turning", prog, op_name, status, parts, 200, rpm, oee, "NONE", reason, sync_time),
+        )
+
+    # 20 VMC machines (VMC-01 to VMC-20) -> 20 * 105 = 2,100 parts
+    # Running = 17, Idle = 0, Alarm = 3 (total Running = 32, Idle = 3, Alarm = 5)
     for idx in range(1, 21):
         code = f"VMC-{idx:02d}"
         m_type = "VMC 4-Axis" if idx % 2 == 0 else "VMC 3-Axis"
         prog = f"O{1150 + idx * 10}_PART_{idx:02d}.NC"
-        op_name = operators[(idx + 2) % len(operators)]
-
-        if idx == 2:
-            status = "Idle"
-            rpm = 0
-            reason = "Job Loading"
-            badge = "NONE"
-            target = 120
-            parts = 61
-            oee = 83
-        elif idx in (1, 4, 6):
-            status = "Alarm"
-            rpm = 0
-            reason = "Coolant / Servo Alert"
-            badge = "GOOD WORKING" if idx == 6 else "PLEASE IMPROVEMENT"
-            target = 120
-            parts = 84 + idx * 6
-            oee = 72 + idx * 7
-        else:
-            status = "Running"
-            rpm = 2250 + ((idx * 151) % 1450)
-            reason = "-"
-            badge = badges[(idx + 1) % len(badges)]
-            target = 120
-            parts = min(target, 55 + ((idx * 13) % 65))
-            oee = 71 + ((idx * 6) % 22)
-
+        op_name = extra_ops[(idx + 2) % len(extra_ops)]
+        status = "Alarm" if idx in (1, 4, 6) else "Running"
+        rpm = 0 if status == "Alarm" else 2350 + ((idx * 130) % 1300)
+        reason = "Coolant / Servo Alert" if status == "Alarm" else "-"
+        oee = 74 + (idx % 18)
         cur.execute(
             """
             INSERT INTO shopfloor_machines (
@@ -147,11 +121,11 @@ def seed_default_40_machines(cur):
                 parts_count, target_qty, rpm, oee_pct, badge_text, status_reason, last_sync
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (code, m_type, prog, op_name, status, parts, target, rpm, oee, badge, reason, format_time_24()),
+            (code, m_type, prog, op_name, status, 105, 120, rpm, oee, "NONE", reason, sync_time),
         )
 
 
-def init_db():
+def init_db(force_reset: bool = False):
     conn = get_connection()
     cur = conn.cursor()
 
@@ -209,7 +183,7 @@ def init_db():
     ))
 
     existing_count = cur.execute("SELECT COUNT(*) FROM shopfloor_machines").fetchone()[0]
-    if existing_count == 0:
+    if existing_count == 0 or force_reset:
         seed_default_40_machines(cur)
 
     conn.commit()
