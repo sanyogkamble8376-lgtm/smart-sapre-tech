@@ -15,21 +15,26 @@ def format_12hr(dt: datetime | None = None) -> str:
     return dt.strftime("%I:%M:%S %p")
 
 
-def detect_shift(dt: datetime | None = None) -> str:
+def format_time_24(dt: datetime | None = None) -> str:
+    dt = dt or datetime.now()
+    return dt.strftime("%H:%M:%S")
+
+
+def detect_shift_label(dt: datetime | None = None) -> str:
     current_time = (dt or datetime.now()).time()
-    if time(7, 0) <= current_time < time(15, 30):
-        return "SHIFT 1"
-    elif time(15, 30) <= current_time or current_time == time(0, 0):
-        return "SHIFT 2"
+    if time(8, 0) <= current_time < time(16, 0):
+        return "Shift 1 (Morning: 8 AM - 4 PM)"
+    elif time(16, 0) <= current_time or current_time == time(0, 0):
+        return "Shift 2 (Evening: 4 PM - 12 AM)"
     else:
-        return "SHIFT 3"
+        return "Shift 3 (Night: 12 AM - 8 AM)"
 
 
 def to_upper(val: str | None) -> str:
     return (val or "").strip().upper()
 
 
-def log_audit(conn, table_name: str, record_id: str, action: str, details: str, emp_id: str):
+def log_audit(conn, table_name: str, record_id: str, action: str, details: str, actor: str = "SYSTEM"):
     conn.execute(
         """
         INSERT INTO audit_logs (table_name, record_id, action, details, changed_by, timestamp_12hr)
@@ -40,10 +45,110 @@ def log_audit(conn, table_name: str, record_id: str, action: str, details: str, 
             to_upper(str(record_id)),
             to_upper(action),
             to_upper(details),
-            to_upper(emp_id),
+            to_upper(actor),
             format_12hr(),
         ),
     )
+
+
+def seed_default_40_machines(cur):
+    cur.execute("DELETE FROM shopfloor_machines")
+
+    operators = [
+        "राहुल पाटील",
+        "अमित जाधव",
+        "सुरेश शिंदे",
+        "विक्रम माने",
+        "संदीप पवार",
+        "योगेश देशमुख",
+        "नितीन चव्हाण",
+        "विशाल गायकवाड",
+    ]
+    badges = ["GOOD WORKING", "PLEASE IMPROVEMENT", "NONE", "GOOD WORKING", "PLEASE IMPROVEMENT"]
+
+    # 20 CNC Machines (CNC-01 to CNC-20)
+    for idx in range(1, 21):
+        code = f"CNC-{idx:02d}"
+        m_type = "CNC Turning"
+        prog = f"O{1000 + idx * 10}_PART_{idx:02d}.NC"
+        op_name = operators[(idx - 1) % len(operators)]
+
+        if idx in (5, 7, 14):
+            status = "Idle"
+            rpm = 0
+            reason = "Tool Change" if idx in (5, 14) else "Inspection"
+            badge = "PLEASE IMPROVEMENT" if idx == 5 else "NONE"
+            target = 200
+            parts = 120 + idx * 3
+            oee = 72 + (idx % 12)
+        elif idx in (11, 18, 19):
+            status = "Alarm"
+            rpm = 0
+            reason = "Coolant / Servo Alert"
+            badge = "PLEASE IMPROVEMENT" if idx == 11 else "GOOD WORKING"
+            target = 200
+            parts = 105 + idx * 2
+            oee = 70 + (idx % 15)
+        else:
+            status = "Running"
+            rpm = 2100 + ((idx * 137) % 1350)
+            reason = "-"
+            badge = badges[idx % len(badges)]
+            target = 200
+            parts = min(target, 75 + ((idx * 19) % 120))
+            oee = 68 + ((idx * 7) % 24)
+
+        cur.execute(
+            """
+            INSERT INTO shopfloor_machines (
+                machine_code, machine_type, program_name, operator_name, status,
+                parts_count, target_qty, rpm, oee_pct, badge_text, status_reason, last_sync
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (code, m_type, prog, op_name, status, parts, target, rpm, oee, badge, reason, format_time_24()),
+        )
+
+    # 20 VMC Machines (VMC-01 to VMC-20)
+    for idx in range(1, 21):
+        code = f"VMC-{idx:02d}"
+        m_type = "VMC 4-Axis" if idx % 2 == 0 else "VMC 3-Axis"
+        prog = f"O{1150 + idx * 10}_PART_{idx:02d}.NC"
+        op_name = operators[(idx + 2) % len(operators)]
+
+        if idx == 2:
+            status = "Idle"
+            rpm = 0
+            reason = "Job Loading"
+            badge = "NONE"
+            target = 120
+            parts = 61
+            oee = 83
+        elif idx in (1, 4, 6):
+            status = "Alarm"
+            rpm = 0
+            reason = "Coolant / Servo Alert"
+            badge = "GOOD WORKING" if idx == 6 else "PLEASE IMPROVEMENT"
+            target = 120
+            parts = 84 + idx * 6
+            oee = 72 + idx * 7
+        else:
+            status = "Running"
+            rpm = 2250 + ((idx * 151) % 1450)
+            reason = "-"
+            badge = badges[(idx + 1) % len(badges)]
+            target = 120
+            parts = min(target, 55 + ((idx * 13) % 65))
+            oee = 71 + ((idx * 6) % 22)
+
+        cur.execute(
+            """
+            INSERT INTO shopfloor_machines (
+                machine_code, machine_type, program_name, operator_name, status,
+                parts_count, target_qty, rpm, oee_pct, badge_text, status_reason, last_sync
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (code, m_type, prog, op_name, status, parts, target, rpm, oee, badge, reason, format_time_24()),
+        )
 
 
 def init_db():
@@ -51,64 +156,30 @@ def init_db():
     cur = conn.cursor()
 
     cur.execute("""
-        CREATE TABLE IF NOT EXISTS users_master (
-            emp_id TEXT PRIMARY KEY,
-            full_name TEXT NOT NULL,
-            role TEXT NOT NULL,
-            active INTEGER DEFAULT 1
-        )
-    """)
-
-    cur.execute("""
-        CREATE TABLE IF NOT EXISTS machines_master (
+        CREATE TABLE IF NOT EXISTS shopfloor_machines (
             machine_code TEXT PRIMARY KEY,
             machine_type TEXT NOT NULL,
-            status TEXT DEFAULT 'RUNNING',
-            running_hours REAL DEFAULT 0.0,
-            pm_due_hours REAL DEFAULT 500.0
-        )
-    """)
-
-    cur.execute("""
-        CREATE TABLE IF NOT EXISTS parts_master (
-            part_no TEXT PRIMARY KEY,
-            part_name TEXT NOT NULL,
-            customer_name TEXT NOT NULL,
-            std_cycle_sec INTEGER NOT NULL,
-            tool_life_limit INTEGER NOT NULL
-        )
-    """)
-
-    cur.execute("""
-        CREATE TABLE IF NOT EXISTS tool_life (
-            machine_code TEXT PRIMARY KEY,
-            tool_code TEXT NOT NULL,
-            current_parts INTEGER DEFAULT 0,
-            max_parts INTEGER DEFAULT 500
-        )
-    """)
-
-    cur.execute("""
-        CREATE TABLE IF NOT EXISTS production_logs (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            log_date TEXT NOT NULL,
-            shift TEXT NOT NULL,
-            machine_code TEXT NOT NULL,
-            emp_id TEXT NOT NULL,
+            program_name TEXT NOT NULL,
             operator_name TEXT NOT NULL,
-            work_order TEXT NOT NULL,
-            part_no TEXT NOT NULL,
-            part_name TEXT NOT NULL,
-            planned_mins REAL NOT NULL,
-            target_qty INTEGER NOT NULL,
-            ok_qty INTEGER NOT NULL,
-            reject_qty INTEGER NOT NULL,
-            reject_reason TEXT NOT NULL,
-            actual_cycle_sec REAL NOT NULL,
-            downtime_mins REAL NOT NULL,
-            downtime_reason TEXT NOT NULL,
-            oee_pct REAL NOT NULL,
-            entry_time_12hr TEXT NOT NULL
+            status TEXT NOT NULL DEFAULT 'Running',
+            parts_count INTEGER NOT NULL DEFAULT 0,
+            target_qty INTEGER NOT NULL DEFAULT 200,
+            rpm INTEGER NOT NULL DEFAULT 0,
+            oee_pct INTEGER NOT NULL DEFAULT 0,
+            badge_text TEXT NOT NULL DEFAULT 'NONE',
+            status_reason TEXT NOT NULL DEFAULT '-',
+            last_sync TEXT NOT NULL
+        )
+    """)
+
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS shopfloor_settings (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            plant_name TEXT NOT NULL,
+            version_tag TEXT NOT NULL,
+            live_interval_sec INTEGER NOT NULL DEFAULT 3,
+            away_alert_sec INTEGER NOT NULL DEFAULT 9,
+            notice_text TEXT NOT NULL
         )
     """)
 
@@ -124,62 +195,22 @@ def init_db():
         )
     """)
 
-    users = [
-        ("ADM01", "SANYOG KAMBLE", "ADMIN", 1),
-        ("SUP01", "RUSHABH SHINDE", "SUPERVISOR", 1),
-        ("SUP02", "NITIN KUMBHAR", "SUPERVISOR", 1),
-        ("OP101", "AMOL PATIL", "OPERATOR", 1),
-        ("OP102", "VIKAS JADHAV", "OPERATOR", 1),
-        ("OP103", "RAHUL MORE", "OPERATOR", 1),
-    ]
-    for u in users:
-        cur.execute("INSERT OR IGNORE INTO users_master VALUES (?, ?, ?, ?)", u)
+    cur.execute("""
+        INSERT OR IGNORE INTO shopfloor_settings (
+            id, plant_name, version_tag, live_interval_sec, away_alert_sec, notice_text
+        ) VALUES (?, ?, ?, ?, ?, ?)
+    """, (
+        1,
+        "Shiroli MIDC Shopfloor",
+        "v2.7 • 40 Max",
+        3,
+        9,
+        "SHIFT HANDOVER & TOOL CHECK AT EVERY 2 HOURS - SAPRE PRECISION TECHNOLOGIES",
+    ))
 
-    # 40 Machines (25 CNC + 15 VMC)
-    for i in range(1, 26):
-        m_code = f"CNC-{i:02d}"
-        cur.execute(
-            "INSERT OR IGNORE INTO machines_master VALUES (?, ?, ?, ?, ?)",
-            (m_code, "CNC", "RUNNING", 120.0 + i * 7.5, 500.0),
-        )
-        cur.execute(
-            "INSERT OR IGNORE INTO tool_life VALUES (?, ?, ?, ?)",
-            (m_code, f"T0{((i - 1) % 8) + 1}", (i * 22) % 480, 500),
-        )
-
-    for i in range(1, 16):
-        m_code = f"VMC-{i:02d}"
-        cur.execute(
-            "INSERT OR IGNORE INTO machines_master VALUES (?, ?, ?, ?, ?)",
-            (m_code, "VMC", "RUNNING", 95.0 + i * 9.0, 450.0),
-        )
-        cur.execute(
-            "INSERT OR IGNORE INTO tool_life VALUES (?, ?, ?, ?)",
-            (m_code, f"EM0{((i - 1) % 6) + 1}", (i * 28) % 390, 400),
-        )
-
-    parts = [
-        ("PRT-1001", "FLANGE HOUSING", "APEX AUTO", 90, 500),
-        ("PRT-1002", "VALVE BODY", "WESTERN HYDRAULICS", 120, 400),
-        ("PRT-1003", "GEAR BLANK", "SAHYADRI GEARS", 75, 600),
-    ]
-    for p in parts:
-        cur.execute("INSERT OR IGNORE INTO parts_master VALUES (?, ?, ?, ?, ?)", p)
+    existing_count = cur.execute("SELECT COUNT(*) FROM shopfloor_machines").fetchone()[0]
+    if existing_count == 0:
+        seed_default_40_machines(cur)
 
     conn.commit()
     conn.close()
-
-
-def calculate_oee(planned_mins: float, downtime_mins: float, std_cycle_sec: float, ok_qty: int, reject_qty: int) -> float:
-    planned_mins = max(planned_mins, 1.0)
-    operating_mins = max(planned_mins - downtime_mins, 0.0)
-    availability = operating_mins / planned_mins
-
-    total_parts = ok_qty + reject_qty
-    if operating_mins > 0 and total_parts > 0:
-        performance = min((total_parts * std_cycle_sec) / (operating_mins * 60.0), 1.0)
-    else:
-        performance = 0.0
-
-    quality = (ok_qty / total_parts) if total_parts > 0 else 0.0
-    return round(availability * performance * quality * 100.0, 2)
