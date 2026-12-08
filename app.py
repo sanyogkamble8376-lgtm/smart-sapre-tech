@@ -517,4 +517,4 @@ if st.session_state.live_running:
                 if m["tool_pct"] >= 85:
                     m["due"] = f"TOOL CHANGE DUE ({m['tool_pct']}%)"
         save_state(state_data)
-        st.rerun())
+        st.rerun()
