@@ -14,14 +14,14 @@ st.set_page_config(
 STATE_FILE = Path("shopfloor_live_state.json")
 
 featured_items = [
-    {"code": "CNC-01", "job": "GEAR BLANK - B05", "op": "SANYOG KAMBLE", "shift": "09:00 AM - 06:00 PM", "ok": 150, "target": 150, "rej": 0, "status": "RUNNING", "good": True, "tool_pct": 64, "due": None},
-    {"code": "CNC-02", "job": "VALVE BODY - V90", "op": "NITIN KUMBHAR", "shift": "08:00 AM - 05:00 PM", "ok": 150, "target": 150, "rej": 0, "status": "RUNNING", "good": True, "tool_pct": 71, "due": None},
-    {"code": "CNC-03", "job": "PUMP HOUSING - P22", "op": "VIKAS KADAM", "shift": "09:00 AM - 06:00 PM", "ok": 150, "target": 150, "rej": 0, "status": "RUNNING", "good": True, "tool_pct": 58, "due": None},
-    {"code": "CNC-04", "job": "FLANGE HUB - F14", "op": "AMIT PATIL", "shift": "08:00 AM - 05:00 PM", "ok": 149, "target": 150, "rej": 1, "status": "RUNNING", "good": True, "tool_pct": 69, "due": None},
-    {"code": "CNC-05", "job": "SHAFT SLEEVE - S11", "op": "RUSHABH SHINDE", "shift": "09:00 AM - 06:00 PM", "ok": 124, "target": 150, "rej": 2, "status": "RUNNING", "good": False, "tool_pct": 76, "due": None},
-    {"code": "CNC-06", "job": "BEARING CAP - C19", "op": "SWAPNIL CHOUGULE", "shift": "08:00 AM - 05:00 PM", "ok": 150, "target": 150, "rej": 0, "status": "RUNNING", "good": True, "tool_pct": 82, "due": None},
-    {"code": "CNC-07", "job": "INPUT GEAR - G32", "op": "PRAVIN JADHAV", "shift": "09:00 AM - 06:00 PM", "ok": 142, "target": 150, "rej": 1, "status": "RUNNING", "good": True, "tool_pct": 88, "due": "TOOL CHANGE DUE (88%)"},
-    {"code": "CNC-08", "job": "SPINDLE HUB - H08", "op": "SANKET MORE", "shift": "08:00 AM - 05:00 PM", "ok": 146, "target": 150, "rej": 0, "status": "RUNNING", "good": True, "tool_pct": 94, "due": "TOOL CHANGE DUE (94%)"},
+    {"code": "CNC-01", "job": "GEAR BLANK - B05", "op": "SANYOG KAMBLE", "shift": "09:00 AM - 06:00 PM", "ok": 150, "target": 150, "rej": 0, "status": "RUNNING", "run_hrs": 127.5, "state_mins": 145, "good": True, "tool_pct": 64, "due": None},
+    {"code": "CNC-02", "job": "VALVE BODY - V90", "op": "NITIN KUMBHAR", "shift": "08:00 AM - 05:00 PM", "ok": 150, "target": 150, "rej": 0, "status": "RUNNING", "run_hrs": 135.0, "state_mins": 190, "good": True, "tool_pct": 71, "due": None},
+    {"code": "CNC-03", "job": "PUMP HOUSING - P22", "op": "VIKAS KADAM", "shift": "09:00 AM - 06:00 PM", "ok": 150, "target": 150, "rej": 0, "status": "RUNNING", "run_hrs": 142.5, "state_mins": 110, "good": True, "tool_pct": 58, "due": None},
+    {"code": "CNC-04", "job": "FLANGE HUB - F14", "op": "AMIT PATIL", "shift": "08:00 AM - 05:00 PM", "ok": 149, "target": 150, "rej": 1, "status": "RUNNING", "run_hrs": 150.0, "state_mins": 215, "good": True, "tool_pct": 69, "due": None},
+    {"code": "CNC-05", "job": "SHAFT SLEEVE - S11", "op": "RUSHABH SHINDE", "shift": "09:00 AM - 06:00 PM", "ok": 124, "target": 150, "rej": 2, "status": "RUNNING", "run_hrs": 157.5, "state_mins": 85, "good": False, "tool_pct": 76, "due": None},
+    {"code": "CNC-06", "job": "BEARING CAP - C19", "op": "SWAPNIL CHOUGULE", "shift": "08:00 AM - 05:00 PM", "ok": 150, "target": 150, "rej": 0, "status": "RUNNING", "run_hrs": 165.0, "state_mins": 160, "good": True, "tool_pct": 82, "due": None},
+    {"code": "CNC-07", "job": "INPUT GEAR - G32", "op": "PRAVIN JADHAV", "shift": "09:00 AM - 06:00 PM", "ok": 142, "target": 150, "rej": 1, "status": "RUNNING", "run_hrs": 172.5, "state_mins": 130, "good": True, "tool_pct": 88, "due": "TOOL CHANGE DUE (88%)"},
+    {"code": "CNC-08", "job": "SPINDLE HUB - H08", "op": "SANKET MORE", "shift": "08:00 AM - 05:00 PM", "ok": 146, "target": 150, "rej": 0, "status": "RUNNING", "run_hrs": 180.0, "state_mins": 95, "good": True, "tool_pct": 94, "due": "TOOL CHANGE DUE (94%)"},
 ]
 
 parts_pool = [
@@ -35,6 +35,12 @@ ops_pool = [
 shifts_pool = ["09:00 AM - 06:00 PM", "08:00 AM - 05:00 PM"]
 
 
+def format_duration_mins(total_mins: int) -> str:
+    hrs = max(0, int(total_mins)) // 60
+    mins = max(0, int(total_mins)) % 60
+    return f"{hrs}h {mins:02d}m"
+
+
 def build_default_cards():
     cards = list(featured_items)
     for idx in range(9, 41):
@@ -45,8 +51,12 @@ def build_default_cards():
         target_q = 150
         ok_q = min(target_q, 118 + ((idx * 7) % 35))
         rej_q = 1 if idx % 5 == 0 else (2 if idx % 11 == 0 else 0)
+        is_stopped = (idx % 9 == 0)
+        st_label = "STOPPED" if is_stopped else "RUNNING"
+        run_h = round(110.0 + idx * 4.5, 1)
+        st_mins = 18 + ((idx * 13) % 75) if is_stopped else 45 + ((idx * 19) % 180)
         tool_p = 45 + ((idx * 9) % 52)
-        is_good = (idx % 4 != 0)
+        is_good = (idx % 4 != 0) and not is_stopped
         due_txt = f"TOOL CHANGE DUE ({tool_p}%)" if tool_p >= 85 else None
 
         cards.append(
@@ -58,7 +68,9 @@ def build_default_cards():
                 "ok": ok_q,
                 "target": target_q,
                 "rej": rej_q,
-                "status": "RUNNING",
+                "status": st_label,
+                "run_hrs": run_h,
+                "state_mins": st_mins,
                 "good": is_good,
                 "tool_pct": tool_p,
                 "due": due_txt,
@@ -201,6 +213,15 @@ st.markdown(
         padding: 2px 8px;
         border-radius: 999px;
     }
+    .stop-pill {
+        background: rgba(239, 68, 68, 0.18);
+        color: #f87171;
+        border: 1px solid rgba(239, 68, 68, 0.45);
+        font-size: 0.68rem;
+        font-weight: 800;
+        padding: 2px 8px;
+        border-radius: 999px;
+    }
     .banner-improve {
         background: rgba(180, 83, 9, 0.25);
         border: 1px solid rgba(245, 158, 11, 0.5);
@@ -254,6 +275,18 @@ st.markdown(
         color: #94a3b8;
         margin-bottom: 5px;
     }
+    .time-box {
+        background: rgba(15, 23, 42, 0.9);
+        border: 1px solid #1e293b;
+        border-radius: 8px;
+        padding: 6px 8px;
+        font-size: 0.71rem;
+        color: #cbd5e1;
+        margin-top: 6px;
+        line-height: 1.45;
+    }
+    .time-run { color: #34d399; font-weight: 800; }
+    .time-stop { color: #f87171; font-weight: 800; }
     .tool-due {
         background: rgba(127, 29, 29, 0.35);
         border: 1px solid rgba(239, 68, 68, 0.45);
@@ -263,14 +296,13 @@ st.markdown(
         font-weight: 800;
         padding: 5px 8px;
         border-radius: 8px;
-        margin-top: 5px;
+        margin-top: 6px;
     }
     </style>
     """,
     unsafe_allow_html=True,
 )
 
-# --- TOP LIVE HEADER BAR ---
 h1, h2, h3, h4 = st.columns([4.8, 1.5, 1.3, 2.4])
 with h1:
     st.markdown(f"### ⚙️ SMART SAPRE TECH — LIVE SHOPFLOOR ({len(all_40_cards)} MACHINES)")
@@ -294,7 +326,6 @@ with h4:
         unsafe_allow_html=True,
     )
 
-# --- RENDER 40 CARDS GRID ---
 cols_per_row = 4
 for row_start in range(0, len(all_40_cards), cols_per_row):
     row_cols = st.columns(cols_per_row)
@@ -303,6 +334,10 @@ for row_start in range(0, len(all_40_cards), cols_per_row):
         pct = min(100, int((item["ok"] / max(item["target"], 1)) * 100))
         rej_cls = "qty-rej-warn" if item["rej"] > 0 else "qty-rej-zero"
         active_msg = card_messages.get(code)
+        is_running = item.get("status", "RUNNING") == "RUNNING"
+        pill_cls = "run-pill" if is_running else "stop-pill"
+        dur_str = format_duration_mins(item.get("state_mins", 60))
+        run_hrs_val = float(item.get("run_hrs", 120.0))
 
         if active_msg == "WHERE ARE YOU?":
             status_banner = '<div class="msg-alert">🚨 WHERE ARE YOU?</div>'
@@ -317,6 +352,11 @@ for row_start in range(0, len(all_40_cards), cols_per_row):
                 else '<div class="banner-improve">⚠️ IMPROVEMENT NEEDED</div>'
             )
 
+        state_time_line = (
+            f'🟢 CHALU AHE: <span class="time-run">{dur_str}</span>'
+            if is_running
+            else f'🔴 BAND AHE: <span class="time-stop">{dur_str}</span>'
+        )
         due_html = f'<div class="tool-due">🔧 {item["due"]}</div>' if item["due"] else ""
 
         with row_cols[c_idx]:
@@ -325,7 +365,7 @@ for row_start in range(0, len(all_40_cards), cols_per_row):
                 <div class="shop-card">
                     <div class="m-top-row">
                         <span class="m-name">{code}</span>
-                        <span class="run-pill">{item['status']}</span>
+                        <span class="{pill_cls}">{item['status']}</span>
                     </div>
                     <div class="job-title">⚙️ {item['job']}</div>
                     <div class="meta-line">👤 {item['op']}</div>
@@ -341,6 +381,10 @@ for row_start in range(0, len(all_40_cards), cols_per_row):
                         <strong style="color:#f8fafc;">{item['tool_pct']}%</strong>
                     </div>
                     <div class="bar-bg"><div class="bar-fill" style="width:{item['tool_pct']}%;"></div></div>
+                    <div class="time-box">
+                        <div>⏱️ TOTAL SURU THEVALAY: <strong>{run_hrs_val:.1f} HRS</strong></div>
+                        <div>{state_time_line}</div>
+                    </div>
                     {due_html}
                 </div>
                 """,
@@ -374,12 +418,18 @@ for row_start in range(0, len(all_40_cards), cols_per_row):
                     save_state(state_data)
                     st.rerun()
 
-# --- LIVE AUTO-TICK EVERY 4 SECONDS ---
 if st.session_state.live_running:
     now_ts = pytime.time()
     if now_ts - st.session_state.last_tick >= 4:
         st.session_state.last_tick = now_ts
-        candidates = [c for c in all_40_cards if c["ok"] < c["target"]]
+        for m in all_40_cards:
+            if m.get("status", "RUNNING") == "RUNNING":
+                m["state_mins"] = int(m.get("state_mins", 0)) + 1
+                m["run_hrs"] = round(float(m.get("run_hrs", 120.0)) + 0.1, 1)
+            else:
+                m["state_mins"] = int(m.get("state_mins", 0)) + 1
+
+        candidates = [c for c in all_40_cards if c.get("status") == "RUNNING" and c["ok"] < c["target"]]
         if candidates:
             for m in random.sample(candidates, k=min(5, len(candidates))):
                 m["ok"] = min(m["target"], m["ok"] + random.choice([1, 1, 2]))
