@@ -33,6 +33,7 @@ ops_pool = [
     "RUSHABH SHINDE", "SWAPNIL CHOUGULE", "PRAVIN JADHAV", "SANKET MORE",
 ]
 shifts_pool = ["09:00 AM - 06:00 PM", "08:00 AM - 05:00 PM"]
+STATUS_OPTIONS = ["RUNNING", "IDLE", "BREAKDOWN", "MAINTENANCE", "TOOL CHANGE"]
 
 
 def format_duration_mins(total_mins: int) -> str:
@@ -209,6 +210,24 @@ st.markdown(
         padding: 2px 8px;
         border-radius: 999px;
     }
+    .idle-pill {
+        background: rgba(245, 158, 11, 0.16);
+        color: #fbbf24;
+        border: 1px solid rgba(245, 158, 11, 0.45);
+        font-size: 0.68rem;
+        font-weight: 800;
+        padding: 2px 8px;
+        border-radius: 999px;
+    }
+    .down-pill {
+        background: rgba(239, 68, 68, 0.18);
+        color: #f87171;
+        border: 1px solid rgba(239, 68, 68, 0.45);
+        font-size: 0.68rem;
+        font-weight: 800;
+        padding: 2px 8px;
+        border-radius: 999px;
+    }
     .banner-improve {
         background: rgba(180, 83, 9, 0.25);
         border: 1px solid rgba(245, 158, 11, 0.5);
@@ -316,12 +335,25 @@ with h4:
 cols_per_row = 4
 for row_start in range(0, len(all_40_cards), cols_per_row):
     row_cols = st.columns(cols_per_row)
-    for c_idx, item in enumerate(all_40_cards[row_start : row_start + cols_per_row]):
+    for c_idx in range(cols_per_row):
+        card_idx = row_start + c_idx
+        if card_idx >= len(all_40_cards):
+            break
+
+        item = all_40_cards[card_idx]
         code = item["code"]
         pct = min(100, int((item["ok"] / max(item["target"], 1)) * 100))
         rej_cls = "qty-rej-warn" if item["rej"] > 0 else "qty-rej-zero"
         active_msg = card_messages.get(code)
         run_12h_str = format_duration_mins(min(720, int(item.get("run_12h_mins", 480))))
+
+        status_val = item.get("status", "RUNNING")
+        if status_val == "RUNNING":
+            pill_cls = "run-pill"
+        elif status_val in ("IDLE", "TOOL CHANGE", "MAINTENANCE"):
+            pill_cls = "idle-pill"
+        else:
+            pill_cls = "down-pill"
 
         if active_msg == "WHERE ARE YOU?":
             status_banner = '<div class="msg-alert">🚨 WHERE ARE YOU?</div>'
@@ -344,7 +376,7 @@ for row_start in range(0, len(all_40_cards), cols_per_row):
                 <div class="shop-card">
                     <div class="m-top-row">
                         <span class="m-name">{code}</span>
-                        <span class="run-pill">{item['status']}</span>
+                        <span class="{pill_cls}">{status_val}</span>
                     </div>
                     <div class="job-title">⚙️ {item['job']}</div>
                     <div class="meta-line">👤 {item['op']}</div>
@@ -370,32 +402,84 @@ for row_start in range(0, len(all_40_cards), cols_per_row):
                 unsafe_allow_html=True,
             )
 
+            # Quick Action Buttons
             qb1, qb2, qb3 = st.columns([1.3, 1.1, 0.7])
-            if qb1.button("🚨 WHERE?", key=f"where_{code}", use_container_width=True):
+            if qb1.button("🚨 WHERE?", key=f"where_{card_idx}", use_container_width=True):
                 card_messages[code] = "WHERE ARE YOU?"
                 save_state(state_data)
                 st.rerun()
-            if qb2.button("🏆 GOOD!", key=f"good_{code}", use_container_width=True):
+            if qb2.button("🏆 GOOD!", key=f"good_{card_idx}", use_container_width=True):
                 card_messages[code] = "GOOD WORK!"
                 save_state(state_data)
                 st.rerun()
-            if qb3.button("✖", key=f"clr_{code}", use_container_width=True):
+            if qb3.button("✖", key=f"clr_{card_idx}", use_container_width=True):
                 card_messages.pop(code, None)
                 save_state(state_data)
                 st.rerun()
 
+            # Custom Message Input
             custom_txt = st.text_input(
                 "CUSTOM MSG",
                 placeholder="MESSAGE TYPE KARA...",
-                key=f"inp_{code}",
+                key=f"inp_{card_idx}",
                 label_visibility="collapsed",
             )
-            if st.button("SEND MESSAGE", key=f"send_{code}", use_container_width=True):
+            if st.button("SEND MESSAGE", key=f"send_{card_idx}", use_container_width=True):
                 clean_msg = custom_txt.strip().upper()
                 if clean_msg:
                     card_messages[code] = clean_msg
                     save_state(state_data)
                     st.rerun()
+
+            # Full Machine Edit Panel
+            with st.expander("⚙️ EDIT MACHINE", expanded=False):
+                with st.form(key=f"edit_form_{card_idx}"):
+                    ec1, ec2 = st.columns(2)
+                    new_code = ec1.text_input("MACHINE CODE", value=item["code"])
+                    curr_status_idx = STATUS_OPTIONS.index(status_val) if status_val in STATUS_OPTIONS else 0
+                    new_status = ec2.selectbox("STATUS", STATUS_OPTIONS, index=curr_status_idx)
+
+                    new_job = st.text_input("JOB / PART NAME", value=item["job"])
+                    new_op = st.text_input("OPERATOR NAME", value=item["op"])
+                    new_shift = st.text_input("SHIFT TIMING", value=item["shift"])
+
+                    eq1, eq2, eq3 = st.columns(3)
+                    new_ok = eq1.number_input("OK QTY", min_value=0, max_value=10000, value=int(item["ok"]), step=1)
+                    new_target = eq2.number_input("TARGET", min_value=1, max_value=10000, value=int(item["target"]), step=1)
+                    new_rej = eq3.number_input("REJ QTY", min_value=0, max_value=10000, value=int(item["rej"]), step=1)
+
+                    et1, et2 = st.columns(2)
+                    new_tool = et1.number_input("TOOL LIFE %", min_value=0, max_value=100, value=int(item["tool_pct"]), step=1)
+                    new_run_mins = et2.number_input("12H RUN (MINS)", min_value=0, max_value=720, value=int(item.get("run_12h_mins", 480)), step=5)
+
+                    new_due = st.text_input("TOOL ALERT (OPTIONAL)", value=item["due"] or "")
+                    new_good = st.checkbox("GOOD WORKING STATUS", value=bool(item["good"]))
+
+                    if st.form_submit_button("💾 SAVE CHANGES", use_container_width=True):
+                        updated_code = new_code.strip().upper() or code
+                        if updated_code != code and code in card_messages:
+                            card_messages[updated_code] = card_messages.pop(code)
+
+                        clean_due = new_due.strip().upper()
+                        if not clean_due and int(new_tool) >= 85:
+                            clean_due = f"TOOL CHANGE DUE ({int(new_tool)}%)"
+
+                        all_40_cards[card_idx] = {
+                            "code": updated_code,
+                            "job": new_job.strip().upper() or item["job"],
+                            "op": new_op.strip().upper() or item["op"],
+                            "shift": new_shift.strip().upper() or item["shift"],
+                            "ok": int(new_ok),
+                            "target": int(new_target),
+                            "rej": int(new_rej),
+                            "status": new_status,
+                            "run_12h_mins": int(new_run_mins),
+                            "good": bool(new_good),
+                            "tool_pct": int(new_tool),
+                            "due": clean_due if clean_due else None,
+                        }
+                        save_state(state_data)
+                        st.rerun()
 
 if st.session_state.live_running:
     now_ts = pytime.time()
@@ -413,5 +497,4 @@ if st.session_state.live_running:
                 if m["tool_pct"] >= 85:
                     m["due"] = f"TOOL CHANGE DUE ({m['tool_pct']}%)"
         save_state(state_data)
-        pytime.sleep(4)
         st.rerun()
