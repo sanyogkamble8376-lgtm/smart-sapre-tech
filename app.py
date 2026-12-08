@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import random
 import time as pytime
+import pandas as pd
 import streamlit as st
 
 st.set_page_config(
@@ -82,12 +83,14 @@ def load_state():
         try:
             data = json.loads(STATE_FILE.read_text(encoding="utf-8"))
             if isinstance(data, dict) and "cards" in data and "messages" in data:
+                data.setdefault("msg_history", [])
                 return data
         except Exception:
             pass
     return {
         "cards": build_default_cards(),
         "messages": {},
+        "msg_history": [],
         "last_sync": datetime.now().strftime("%I:%M:%S %p"),
     }
 
@@ -95,6 +98,19 @@ def load_state():
 def save_state(state_obj):
     state_obj["last_sync"] = datetime.now().strftime("%I:%M:%S %p")
     STATE_FILE.write_text(json.dumps(state_obj, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
+def log_message(state_obj, m_code, msg_text):
+    history = state_obj.setdefault("msg_history", [])
+    history.insert(
+        0,
+        {
+            "time": datetime.now().strftime("%I:%M:%S %p"),
+            "machine": m_code,
+            "message": msg_text,
+        },
+    )
+    state_obj["msg_history"] = history[:100]
 
 
 if "live_state" not in st.session_state:
@@ -105,8 +121,9 @@ if "last_tick" not in st.session_state:
     st.session_state.last_tick = pytime.time()
 
 state_data = st.session_state.live_state
-all_40_cards = state_data["cards"]
+all_cards = state_data["cards"]
 card_messages = state_data["messages"]
+msg_history = state_data.setdefault("msg_history", [])
 
 st.markdown(
     """
@@ -163,6 +180,25 @@ st.markdown(
         border-radius: 50%;
         background: #10b981;
         box-shadow: 0 0 8px #10b981;
+    }
+    .kpi-box {
+        background: linear-gradient(180deg, #0e172a 0%, #09101d 100%);
+        border: 1px solid #1e293b;
+        border-radius: 12px;
+        padding: 10px 12px;
+        margin-bottom: 10px;
+    }
+    .kpi-label {
+        font-size: 0.70rem;
+        color: #94a3b8;
+        font-weight: 700;
+        text-transform: uppercase;
+    }
+    .kpi-val {
+        font-size: 1.15rem;
+        font-weight: 800;
+        color: #f8fafc;
+        margin-top: 2px;
     }
     .shop-card {
         background: linear-gradient(180deg, #0d1526 0%, #09101d 100%);
@@ -332,38 +368,135 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-h1, h2, h3, h4 = st.columns([4.8, 1.5, 1.3, 2.4])
+# Header Bar
+h1, h2, h3, h4, h5 = st.columns([4.2, 1.3, 1.2, 1.5, 1.8])
 with h1:
-    st.markdown(f"### ⚙️ SMART SAPRE TECH — LIVE SHOPFLOOR ({len(all_40_cards)} MACHINES)")
+    st.markdown(f"### ⚙️ SMART SAPRE TECH — LIVE SHOPFLOOR ({len(all_cards)} MACHINES)")
 with h2:
     if st.button("🟢 LIVE: ON" if st.session_state.live_running else "⚪ LIVE: OFF", use_container_width=True):
         st.session_state.live_running = not st.session_state.live_running
         st.rerun()
 with h3:
-    if st.button("🔄 RESET DATA", use_container_width=True):
+    if st.button("🔄 RESET", use_container_width=True):
         fresh = {
             "cards": build_default_cards(),
             "messages": {},
+            "msg_history": [],
             "last_sync": datetime.now().strftime("%I:%M:%S %p"),
         }
         st.session_state.live_state = fresh
         save_state(fresh)
         st.rerun()
 with h4:
+    csv_data = pd.DataFrame(all_cards).to_csv(index=False).encode("utf-8")
+    st.download_button(
+        "📥 CSV REPORT",
+        data=csv_data,
+        file_name=f"sapre_shopfloor_{datetime.now().strftime('%Y%m%d_%H%M')}.csv",
+        mime="text/csv",
+        use_container_width=True,
+    )
+with h5:
     st.markdown(
         f'<div style="text-align:right; padding-top:8px;"><span class="live-pill"><span class="live-dot"></span>SYNC: {state_data.get("last_sync", "--")}</span></div>',
         unsafe_allow_html=True,
     )
 
+# Top Summary KPIs
+total_m = len(all_cards)
+running_m = sum(1 for c in all_cards if c.get("status") == "RUNNING")
+non_run_m = total_m - running_m
+total_ok = sum(int(c.get("ok", 0)) for c in all_cards)
+total_rej = sum(int(c.get("rej", 0)) for c in all_cards)
+tool_alerts_m = sum(1 for c in all_cards if c.get("due") or int(c.get("tool_pct", 0)) >= 85)
+
+k1, k2, k3, k4, k5, k6 = st.columns(6)
+k1.markdown(f'<div class="kpi-box"><div class="kpi-label">TOTAL MACHINES</div><div class="kpi-val">{total_m}</div></div>', unsafe_allow_html=True)
+k2.markdown(f'<div class="kpi-box"><div class="kpi-label">RUNNING</div><div class="kpi-val" style="color:#34d399;">{running_m}</div></div>', unsafe_allow_html=True)
+k3.markdown(f'<div class="kpi-box"><div class="kpi-label">IDLE / DOWN</div><div class="kpi-val" style="color:#fbbf24;">{non_run_m}</div></div>', unsafe_allow_html=True)
+k4.markdown(f'<div class="kpi-box"><div class="kpi-label">TOTAL OK QTY</div><div class="kpi-val" style="color:#38bdf8;">{total_ok}</div></div>', unsafe_allow_html=True)
+k5.markdown(f'<div class="kpi-box"><div class="kpi-label">TOTAL REJECTION</div><div class="kpi-val" style="color:#f87171;">{total_rej}</div></div>', unsafe_allow_html=True)
+k6.markdown(f'<div class="kpi-box"><div class="kpi-label">TOOL DUE ALERTS</div><div class="kpi-val" style="color:#fca5a5;">{tool_alerts_m}</div></div>', unsafe_allow_html=True)
+
+# Add New Machine + Message History Expanders
+top_exp1, top_exp2 = st.columns(2)
+with top_exp1:
+    with st.expander("➕ ADD NEW MACHINE", expanded=False):
+        with st.form("add_machine_form", clear_on_submit=True):
+            ac1, ac2 = st.columns(2)
+            add_code = ac1.text_input("MACHINE CODE", placeholder="E.G. VMC-11")
+            add_status = ac2.selectbox("STATUS", STATUS_OPTIONS, index=0)
+            add_job = st.text_input("JOB / PART NAME", placeholder="E.G. HOUSING - H99")
+            add_op = st.text_input("OPERATOR NAME", placeholder="E.G. SANYOG KAMBLE")
+            add_shift = st.selectbox("SHIFT", shifts_pool, index=0)
+            aq1, aq2, aq3 = st.columns(3)
+            add_ok = aq1.number_input("OK QTY", min_value=0, max_value=10000, value=0, step=1)
+            add_target = aq2.number_input("TARGET", min_value=1, max_value=10000, value=150, step=1)
+            add_rej = aq3.number_input("REJ QTY", min_value=0, max_value=10000, value=0, step=1)
+            if st.form_submit_button("✅ ADD MACHINE TO SHOPFLOOR", use_container_width=True):
+                clean_code = add_code.strip().upper()
+                if clean_code:
+                    all_cards.append(
+                        {
+                            "code": clean_code,
+                            "job": (add_job.strip().upper() or "NEW JOB"),
+                            "op": (add_op.strip().upper() or "UNASSIGNED"),
+                            "shift": add_shift,
+                            "ok": int(add_ok),
+                            "target": int(add_target),
+                            "rej": int(add_rej),
+                            "status": add_status,
+                            "run_12h_mins": 0,
+                            "good": True,
+                            "tool_pct": 10,
+                            "due": None,
+                        }
+                    )
+                    save_state(state_data)
+                    st.rerun()
+
+with top_exp2:
+    with st.expander(f"📜 MESSAGE LOG ({len(msg_history)})", expanded=False):
+        if msg_history:
+            st.dataframe(pd.DataFrame(msg_history[:25]), use_container_width=True, hide_index=True)
+            if st.button("🗑️ CLEAR MESSAGE LOG", key="clear_msg_log_btn"):
+                state_data["msg_history"] = []
+                save_state(state_data)
+                st.rerun()
+        else:
+            st.caption("अजून कोणताही मेसेज पाठवलेला नाही.")
+
+# Search & Filter Bar
+f1, f2, f3, f4 = st.columns([3.5, 2.0, 2.0, 2.5])
+search_q = f1.text_input("SEARCH", placeholder="SEARCH MACHINE / JOB / OPERATOR...", label_visibility="collapsed").strip().upper()
+status_filter = f2.selectbox("STATUS FILTER", ["ALL"] + STATUS_OPTIONS, label_visibility="collapsed")
+shift_filter = f3.selectbox("SHIFT FILTER", ["ALL SHIFTS"] + shifts_pool, label_visibility="collapsed")
+tool_filter = f4.selectbox("TOOL FILTER", ["ALL TOOLS", "TOOL DUE (>=85%)"], label_visibility="collapsed")
+
+filtered_indexed_cards = []
+for idx, c_item in enumerate(all_cards):
+    match_search = (
+        not search_q
+        or search_q in str(c_item.get("code", "")).upper()
+        or search_q in str(c_item.get("job", "")).upper()
+        or search_q in str(c_item.get("op", "")).upper()
+    )
+    match_status = (status_filter == "ALL") or (c_item.get("status") == status_filter)
+    match_shift = (shift_filter == "ALL SHIFTS") or (c_item.get("shift") == shift_filter)
+    match_tool = (tool_filter == "ALL TOOLS") or bool(c_item.get("due")) or (int(c_item.get("tool_pct", 0)) >= 85)
+
+    if match_search and match_status and match_shift and match_tool:
+        filtered_indexed_cards.append((idx, c_item))
+
 cols_per_row = 4
-for row_start in range(0, len(all_40_cards), cols_per_row):
+for row_start in range(0, len(filtered_indexed_cards), cols_per_row):
     row_cols = st.columns(cols_per_row)
     for c_idx in range(cols_per_row):
-        card_idx = row_start + c_idx
-        if card_idx >= len(all_40_cards):
+        pos = row_start + c_idx
+        if pos >= len(filtered_indexed_cards):
             break
 
-        item = all_40_cards[card_idx]
+        card_idx, item = filtered_indexed_cards[pos]
         code = item["code"]
         pct = min(100, int((item["ok"] / max(item["target"], 1)) * 100))
         rej_cls = "qty-rej-warn" if item["rej"] > 0 else "qty-rej-zero"
@@ -428,10 +561,12 @@ for row_start in range(0, len(all_40_cards), cols_per_row):
             qb1, qb2, qb3 = st.columns([1.45, 1.25, 0.65])
             if qb1.button("🚨 WHERE?", key=f"where_{card_idx}", use_container_width=True):
                 card_messages[code] = "WHERE ARE YOU?"
+                log_message(state_data, code, "WHERE ARE YOU?")
                 save_state(state_data)
                 st.rerun()
             if qb2.button("🏆 GOOD!", key=f"good_{card_idx}", use_container_width=True):
                 card_messages[code] = "GOOD WORK!"
+                log_message(state_data, code, "GOOD WORK!")
                 save_state(state_data)
                 st.rerun()
             if qb3.button("✖", key=f"clr_{card_idx}", use_container_width=True):
@@ -449,6 +584,7 @@ for row_start in range(0, len(all_40_cards), cols_per_row):
                 clean_msg = custom_txt.strip().upper()
                 if clean_msg:
                     card_messages[code] = clean_msg
+                    log_message(state_data, code, clean_msg)
                     save_state(state_data)
                     st.rerun()
 
@@ -484,7 +620,7 @@ for row_start in range(0, len(all_40_cards), cols_per_row):
                         if not clean_due and int(new_tool) >= 85:
                             clean_due = f"TOOL CHANGE DUE ({int(new_tool)}%)"
 
-                        all_40_cards[card_idx] = {
+                        all_cards[card_idx] = {
                             "code": updated_code,
                             "job": new_job.strip().upper() or item["job"],
                             "op": new_op.strip().upper() or item["op"],
@@ -501,15 +637,21 @@ for row_start in range(0, len(all_40_cards), cols_per_row):
                         save_state(state_data)
                         st.rerun()
 
+                if st.button("🗑️ DELETE MACHINE", key=f"del_{card_idx}", use_container_width=True):
+                    card_messages.pop(code, None)
+                    all_cards.pop(card_idx)
+                    save_state(state_data)
+                    st.rerun()
+
 if st.session_state.live_running:
     now_ts = pytime.time()
     if now_ts - st.session_state.last_tick >= 4:
         st.session_state.last_tick = now_ts
-        for m in all_40_cards:
+        for m in all_cards:
             if m.get("status", "RUNNING") == "RUNNING":
                 m["run_12h_mins"] = min(720, int(m.get("run_12h_mins", 480)) + 1)
 
-        candidates = [c for c in all_40_cards if c.get("status") == "RUNNING" and c["ok"] < c["target"]]
+        candidates = [c for c in all_cards if c.get("status") == "RUNNING" and c["ok"] < c["target"]]
         if candidates:
             for m in random.sample(candidates, k=min(5, len(candidates))):
                 m["ok"] = min(m["target"], m["ok"] + random.choice([1, 1, 2]))
