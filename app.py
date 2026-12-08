@@ -9,6 +9,7 @@ st.set_page_config(
     page_title="SMART SAPRE TECH | CNC & VMC Shopfloor",
     page_icon="⚙️",
     layout="wide",
+    initial_sidebar_state="collapsed",
 )
 
 STATE_FILE = Path("shopfloor_live_state.json")
@@ -110,14 +111,36 @@ card_messages = state_data["messages"]
 st.markdown(
     """
     <style>
+    header[data-testid="stHeader"] {
+        display: none !important;
+    }
+    [data-testid="stToolbar"] {
+        display: none !important;
+    }
+    div[data-testid="stDecoration"] {
+        display: none !important;
+    }
+    #MainMenu {
+        visibility: hidden !important;
+    }
+    footer {
+        visibility: hidden !important;
+    }
     .stApp {
         background: radial-gradient(circle at 15% 10%, rgba(56, 189, 248, 0.08), transparent 35%), #060b14;
         color: #f1f5f9;
     }
-    .block-container {
-        padding-top: 1.2rem;
-        padding-bottom: 2.5rem;
-        max-width: 98%;
+    .main .block-container, .block-container {
+        padding-top: 0.65rem !important;
+        padding-bottom: 1.5rem !important;
+        padding-left: 1.1rem !important;
+        padding-right: 1.1rem !important;
+        max-width: 100% !important;
+    }
+    button[kind="secondary"] {
+        padding-left: 0.35rem !important;
+        padding-right: 0.35rem !important;
+        white-space: nowrap !important;
     }
     input[type="text"], textarea {
         text-transform: uppercase !important;
@@ -402,8 +425,7 @@ for row_start in range(0, len(all_40_cards), cols_per_row):
                 unsafe_allow_html=True,
             )
 
-            # Quick Action Buttons
-            qb1, qb2, qb3 = st.columns([1.3, 1.1, 0.7])
+            qb1, qb2, qb3 = st.columns([1.45, 1.25, 0.65])
             if qb1.button("🚨 WHERE?", key=f"where_{card_idx}", use_container_width=True):
                 card_messages[code] = "WHERE ARE YOU?"
                 save_state(state_data)
@@ -417,7 +439,6 @@ for row_start in range(0, len(all_40_cards), cols_per_row):
                 save_state(state_data)
                 st.rerun()
 
-            # Custom Message Input
             custom_txt = st.text_input(
                 "CUSTOM MSG",
                 placeholder="MESSAGE TYPE KARA...",
@@ -431,7 +452,6 @@ for row_start in range(0, len(all_40_cards), cols_per_row):
                     save_state(state_data)
                     st.rerun()
 
-            # Full Machine Edit Panel
             with st.expander("⚙️ EDIT MACHINE", expanded=False):
                 with st.form(key=f"edit_form_{card_idx}"):
                     ec1, ec2 = st.columns(2)
