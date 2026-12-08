@@ -14,39 +14,43 @@ st.markdown(
         color: #f1f5f9;
     }
     .block-container {
-        padding-top: 1.4rem;
+        padding-top: 1.3rem;
+        padding-bottom: 2.5rem;
         max-width: 98%;
+    }
+    input[type="text"], textarea {
+        text-transform: uppercase !important;
     }
     .shop-card {
         background: linear-gradient(180deg, #0d1526 0%, #09101d 100%);
         border: 1px solid #1e293b;
         border-radius: 14px;
-        padding: 15px 16px;
-        margin-bottom: 14px;
+        padding: 14px 15px;
+        margin-bottom: 8px;
         box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
     }
     .job-title {
         color: #38bdf8;
         font-weight: 800;
-        font-size: 0.92rem;
+        font-size: 0.90rem;
         letter-spacing: 0.02em;
         margin-bottom: 6px;
     }
     .meta-line {
-        font-size: 0.80rem;
+        font-size: 0.78rem;
         color: #cbd5e1;
-        margin-bottom: 4px;
+        margin-bottom: 3px;
     }
     .shift-line {
-        font-size: 0.76rem;
+        font-size: 0.74rem;
         color: #94a3b8;
-        margin-bottom: 12px;
+        margin-bottom: 10px;
     }
     .qty-row {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        font-size: 0.78rem;
+        font-size: 0.76rem;
         font-weight: 700;
         margin-bottom: 5px;
     }
@@ -59,31 +63,21 @@ st.markdown(
         background: #1e293b;
         border-radius: 999px;
         overflow: hidden;
-        margin-bottom: 12px;
+        margin-bottom: 10px;
     }
     .bar-fill {
         height: 100%;
         background: linear-gradient(90deg, #06b6d4, #10b981);
         border-radius: 999px;
     }
-    .edit-btn-mock {
-        background: #111c33;
-        border: 1px solid #263552;
-        color: #e2e8f0;
-        text-align: center;
-        padding: 7px 10px;
-        border-radius: 8px;
-        font-size: 0.78rem;
-        font-weight: 600;
-    }
     .m-top-row {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        margin-bottom: 10px;
+        margin-bottom: 8px;
     }
     .m-name {
-        font-size: 1.05rem;
+        font-size: 1.0rem;
         font-weight: 800;
         color: #f8fafc;
     }
@@ -91,9 +85,9 @@ st.markdown(
         background: rgba(16, 185, 129, 0.16);
         color: #34d399;
         border: 1px solid rgba(16, 185, 129, 0.45);
-        font-size: 0.7rem;
+        font-size: 0.68rem;
         font-weight: 800;
-        padding: 2px 9px;
+        padding: 2px 8px;
         border-radius: 999px;
     }
     .banner-improve {
@@ -101,108 +95,196 @@ st.markdown(
         border: 1px solid rgba(245, 158, 11, 0.5);
         color: #fbbf24;
         text-align: center;
-        font-size: 0.75rem;
+        font-size: 0.72rem;
         font-weight: 800;
-        padding: 7px 8px;
+        padding: 6px 8px;
         border-radius: 8px;
-        margin-bottom: 10px;
+        margin-bottom: 8px;
     }
     .banner-good {
         background: rgba(6, 95, 70, 0.28);
         border: 1px solid rgba(16, 185, 129, 0.45);
         color: #34d399;
         text-align: center;
-        font-size: 0.75rem;
+        font-size: 0.72rem;
         font-weight: 800;
-        padding: 7px 8px;
+        padding: 6px 8px;
         border-radius: 8px;
-        margin-bottom: 10px;
+        margin-bottom: 8px;
+    }
+    .msg-alert {
+        background: rgba(220, 38, 38, 0.22);
+        border: 1px solid rgba(248, 113, 113, 0.6);
+        color: #fca5a5;
+        text-align: center;
+        font-size: 0.74rem;
+        font-weight: 800;
+        padding: 6px 8px;
+        border-radius: 8px;
+        margin-bottom: 8px;
+        letter-spacing: 0.03em;
+    }
+    .msg-custom {
+        background: rgba(2, 132, 199, 0.22);
+        border: 1px solid rgba(56, 189, 248, 0.55);
+        color: #7dd3fc;
+        text-align: center;
+        font-size: 0.74rem;
+        font-weight: 800;
+        padding: 6px 8px;
+        border-radius: 8px;
+        margin-bottom: 8px;
+        letter-spacing: 0.03em;
     }
     .tool-row {
         display: flex;
         justify-content: space-between;
-        font-size: 0.76rem;
+        font-size: 0.74rem;
         color: #94a3b8;
-        margin-bottom: 6px;
+        margin-bottom: 5px;
     }
     .tool-due {
         background: rgba(127, 29, 29, 0.35);
         border: 1px solid rgba(239, 68, 68, 0.45);
         color: #fca5a5;
         text-align: center;
-        font-size: 0.72rem;
+        font-size: 0.70rem;
         font-weight: 800;
-        padding: 6px 8px;
+        padding: 5px 8px;
         border-radius: 8px;
-        margin-top: 6px;
+        margin-top: 5px;
     }
     </style>
     """,
     unsafe_allow_html=True,
 )
 
-# --- ROW 1: JOB / OPERATOR / SHIFT / OK-TARGET-REJ CARDS ---
-job_cards = [
-    {"job": "GEAR BLANK - B05", "op": "SANYOG KAMBLE", "shift": "09:00 AM - 06:00 PM", "ok": 150, "target": 150, "rej": 0},
-    {"job": "VALVE BODY - V90", "op": "NITIN KUMBHAR", "shift": "08:00 AM - 05:00 PM", "ok": 150, "target": 150, "rej": 0},
-    {"job": "PUMP HOUSING - P22", "op": "VIKAS KADAM", "shift": "09:00 AM - 06:00 PM", "ok": 150, "target": 150, "rej": 0},
-    {"job": "FLANGE HUB - F14", "op": "AMIT PATIL", "shift": "08:00 AM - 05:00 PM", "ok": 149, "target": 150, "rej": 1},
+featured_items = [
+    {"code": "CNC-01", "job": "GEAR BLANK - B05", "op": "SANYOG KAMBLE", "shift": "09:00 AM - 06:00 PM", "ok": 150, "target": 150, "rej": 0, "status": "RUNNING", "good": True, "tool_pct": 64, "due": None},
+    {"code": "CNC-02", "job": "VALVE BODY - V90", "op": "NITIN KUMBHAR", "shift": "08:00 AM - 05:00 PM", "ok": 150, "target": 150, "rej": 0, "status": "RUNNING", "good": True, "tool_pct": 71, "due": None},
+    {"code": "CNC-03", "job": "PUMP HOUSING - P22", "op": "VIKAS KADAM", "shift": "09:00 AM - 06:00 PM", "ok": 150, "target": 150, "rej": 0, "status": "RUNNING", "good": True, "tool_pct": 58, "due": None},
+    {"code": "CNC-04", "job": "FLANGE HUB - F14", "op": "AMIT PATIL", "shift": "08:00 AM - 05:00 PM", "ok": 149, "target": 150, "rej": 1, "status": "RUNNING", "good": True, "tool_pct": 69, "due": None},
+    {"code": "CNC-05", "job": "SHAFT SLEEVE - S11", "op": "RUSHABH SHINDE", "shift": "09:00 AM - 06:00 PM", "ok": 124, "target": 150, "rej": 2, "status": "RUNNING", "good": False, "tool_pct": 76, "due": None},
+    {"code": "CNC-06", "job": "BEARING CAP - C19", "op": "SWAPNIL CHOUGULE", "shift": "08:00 AM - 05:00 PM", "ok": 150, "target": 150, "rej": 0, "status": "RUNNING", "good": True, "tool_pct": 82, "due": None},
+    {"code": "CNC-07", "job": "INPUT GEAR - G32", "op": "PRAVIN JADHAV", "shift": "09:00 AM - 06:00 PM", "ok": 142, "target": 150, "rej": 1, "status": "RUNNING", "good": True, "tool_pct": 88, "due": "TOOL CHANGE DUE (88%)"},
+    {"code": "CNC-08", "job": "SPINDLE HUB - H08", "op": "SANKET MORE", "shift": "08:00 AM - 05:00 PM", "ok": 146, "target": 150, "rej": 0, "status": "RUNNING", "good": True, "tool_pct": 94, "due": "TOOL CHANGE DUE (94%)"},
 ]
 
-cols = st.columns(4)
-for i, item in enumerate(job_cards):
-    pct = min(100, int((item["ok"] / max(item["target"], 1)) * 100))
-    rej_cls = "qty-rej-warn" if item["rej"] > 0 else "qty-rej-zero"
-    with cols[i]:
-        st.markdown(
-            f"""
-            <div class="shop-card">
-                <div class="job-title">⚙️ {item['job']}</div>
-                <div class="meta-line">👤 {item['op']}</div>
-                <div class="shift-line">🕒 {item['shift']}</div>
-                <div class="qty-row">
-                    <span class="qty-ok">OK: {item['ok']} / Target: {item['target']}</span>
-                    <span class="{rej_cls}">Rej: {item['rej']}</span>
-                </div>
-                <div class="bar-bg"><div class="bar-fill" style="width:{pct}%;"></div></div>
-                <div class="edit-btn-mock">✏️ Edit / Quality / Tool</div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-
-# --- ROW 2: MACHINE STATUS / PERFORMANCE / TOOL LIFE CARDS ---
-machine_cards = [
-    {"code": "CNC-05", "status": "RUNNING", "banner": "IMPROVEMENT NEEDED", "good": False, "tool_pct": 76, "due": None},
-    {"code": "CNC-06", "status": "RUNNING", "banner": "GOOD WORKING", "good": True, "tool_pct": 82, "due": None},
-    {"code": "CNC-07", "status": "RUNNING", "banner": "GOOD WORKING", "good": True, "tool_pct": 88, "due": "TOOL CHANGE DUE (88%)"},
-    {"code": "CNC-08", "status": "RUNNING", "banner": "GOOD WORKING", "good": True, "tool_pct": 94, "due": "TOOL CHANGE DUE (94%)"},
+parts_pool = [
+    "GEAR BLANK", "VALVE BODY", "PUMP HOUSING", "FLANGE HUB",
+    "BEARING HOUSING", "END COVER", "DRIVE SHAFT", "LOCK RING",
 ]
+ops_pool = [
+    "SANYOG KAMBLE", "NITIN KUMBHAR", "VIKAS KADAM", "AMIT PATIL",
+    "RUSHABH SHINDE", "SWAPNIL CHOUGULE", "PRAVIN JADHAV", "SANKET MORE",
+]
+shifts_pool = ["09:00 AM - 06:00 PM", "08:00 AM - 05:00 PM"]
 
-m_cols = st.columns(4)
-for i, m in enumerate(machine_cards):
-    banner_html = (
-        f'<div class="banner-good">☀️ {m["banner"]}</div>'
-        if m["good"]
-        else f'<div class="banner-improve">⚠️ {m["banner"]}</div>'
+all_40_cards = list(featured_items)
+for idx in range(9, 41):
+    m_code = f"CNC-{idx:02d}" if idx <= 30 else f"VMC-{idx - 30:02d}"
+    p_name = parts_pool[(idx - 1) % len(parts_pool)]
+    op_name = ops_pool[(idx - 1) % len(ops_pool)]
+    sh_time = shifts_pool[(idx - 1) % len(shifts_pool)]
+    target_q = 150
+    ok_q = min(target_q, 118 + ((idx * 7) % 35))
+    rej_q = 1 if idx % 5 == 0 else (2 if idx % 11 == 0 else 0)
+    tool_p = 45 + ((idx * 9) % 52)
+    is_good = (idx % 4 != 0)
+    due_txt = f"TOOL CHANGE DUE ({tool_p}%)" if tool_p >= 85 else None
+
+    all_40_cards.append(
+        {
+            "code": m_code,
+            "job": f"{p_name} - {idx:02d}",
+            "op": op_name,
+            "shift": sh_time,
+            "ok": ok_q,
+            "target": target_q,
+            "rej": rej_q,
+            "status": "RUNNING",
+            "good": is_good,
+            "tool_pct": tool_p,
+            "due": due_txt,
+        }
     )
-    due_html = f'<div class="tool-due">🔧 {m["due"]}</div>' if m["due"] else ""
-    with m_cols[i]:
-        st.markdown(
-            f"""
-            <div class="shop-card">
-                <div class="m-top-row">
-                    <span class="m-name">{m['code']}</span>
-                    <span class="run-pill">{m['status']}</span>
+
+if "card_messages" not in st.session_state:
+    st.session_state.card_messages = {}
+
+st.markdown(f"### ⚙️ SMART SAPRE TECH — LIVE SHOPFLOOR ({len(all_40_cards)} MACHINES)")
+
+cols_per_row = 4
+for row_start in range(0, len(all_40_cards), cols_per_row):
+    row_cols = st.columns(cols_per_row)
+    for c_idx, item in enumerate(all_40_cards[row_start : row_start + cols_per_row]):
+        code = item["code"]
+        pct = min(100, int((item["ok"] / max(item["target"], 1)) * 100))
+        rej_cls = "qty-rej-warn" if item["rej"] > 0 else "qty-rej-zero"
+        active_msg = st.session_state.card_messages.get(code)
+
+        if active_msg == "WHERE ARE YOU?":
+            status_banner = '<div class="msg-alert">🚨 WHERE ARE YOU?</div>'
+        elif active_msg == "GOOD WORK!":
+            status_banner = '<div class="banner-good">🏆 GOOD WORK!</div>'
+        elif active_msg:
+            status_banner = f'<div class="msg-custom">💬 {active_msg}</div>'
+        else:
+            status_banner = (
+                '<div class="banner-good">☀️ GOOD WORKING</div>'
+                if item["good"]
+                else '<div class="banner-improve">⚠️ IMPROVEMENT NEEDED</div>'
+            )
+
+        due_html = f'<div class="tool-due">🔧 {item["due"]}</div>' if item["due"] else ""
+
+        with row_cols[c_idx]:
+            st.markdown(
+                f"""
+                <div class="shop-card">
+                    <div class="m-top-row">
+                        <span class="m-name">{code}</span>
+                        <span class="run-pill">{item['status']}</span>
+                    </div>
+                    <div class="job-title">⚙️ {item['job']}</div>
+                    <div class="meta-line">👤 {item['op']}</div>
+                    <div class="shift-line">🕒 {item['shift']}</div>
+                    <div class="qty-row">
+                        <span class="qty-ok">OK: {item['ok']} / Target: {item['target']}</span>
+                        <span class="{rej_cls}">Rej: {item['rej']}</span>
+                    </div>
+                    <div class="bar-bg"><div class="bar-fill" style="width:{pct}%;"></div></div>
+                    {status_banner}
+                    <div class="tool-row">
+                        <span>🔧 Tool Life Used:</span>
+                        <strong style="color:#f8fafc;">{item['tool_pct']}%</strong>
+                    </div>
+                    <div class="bar-bg"><div class="bar-fill" style="width:{item['tool_pct']}%;"></div></div>
+                    {due_html}
                 </div>
-                {banner_html}
-                <div class="tool-row">
-                    <span>🔧 Tool Life Used:</span>
-                    <strong style="color:#f8fafc;">{m['tool_pct']}%</strong>
-                </div>
-                <div class="bar-bg"><div class="bar-fill" style="width:{m['tool_pct']}%;"></div></div>
-                {due_html}
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+                """,
+                unsafe_allow_html=True,
+            )
+
+            qb1, qb2, qb3 = st.columns([1.3, 1.1, 0.7])
+            if qb1.button("🚨 WHERE?", key=f"where_{code}", use_container_width=True):
+                st.session_state.card_messages[code] = "WHERE ARE YOU?"
+                st.rerun()
+            if qb2.button("🏆 GOOD!", key=f"good_{code}", use_container_width=True):
+                st.session_state.card_messages[code] = "GOOD WORK!"
+                st.rerun()
+            if qb3.button("✖", key=f"clr_{code}", use_container_width=True):
+                st.session_state.card_messages.pop(code, None)
+                st.rerun()
+
+            custom_txt = st.text_input(
+                "CUSTOM MSG",
+                placeholder="MESSAGE TYPE KARA...",
+                key=f"inp_{code}",
+                label_visibility="collapsed",
+            )
+            if st.button("SEND MESSAGE", key=f"send_{code}", use_container_width=True):
+                clean_msg = custom_txt.strip().upper()
+                if clean_msg:
+                    st.session_state.card_messages[code] = clean_msg
+                    st.rerun()
