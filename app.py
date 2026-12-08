@@ -1,3 +1,8 @@
+from datetime import datetime
+import json
+from pathlib import Path
+import random
+import time as pytime
 import streamlit as st
 
 st.set_page_config(
@@ -5,6 +10,93 @@ st.set_page_config(
     page_icon="⚙️",
     layout="wide",
 )
+
+STATE_FILE = Path("shopfloor_live_state.json")
+
+featured_items = [
+    {"code": "CNC-01", "job": "GEAR BLANK - B05", "op": "SANYOG KAMBLE", "shift": "09:00 AM - 06:00 PM", "ok": 150, "target": 150, "rej": 0, "status": "RUNNING", "good": True, "tool_pct": 64, "due": None},
+    {"code": "CNC-02", "job": "VALVE BODY - V90", "op": "NITIN KUMBHAR", "shift": "08:00 AM - 05:00 PM", "ok": 150, "target": 150, "rej": 0, "status": "RUNNING", "good": True, "tool_pct": 71, "due": None},
+    {"code": "CNC-03", "job": "PUMP HOUSING - P22", "op": "VIKAS KADAM", "shift": "09:00 AM - 06:00 PM", "ok": 150, "target": 150, "rej": 0, "status": "RUNNING", "good": True, "tool_pct": 58, "due": None},
+    {"code": "CNC-04", "job": "FLANGE HUB - F14", "op": "AMIT PATIL", "shift": "08:00 AM - 05:00 PM", "ok": 149, "target": 150, "rej": 1, "status": "RUNNING", "good": True, "tool_pct": 69, "due": None},
+    {"code": "CNC-05", "job": "SHAFT SLEEVE - S11", "op": "RUSHABH SHINDE", "shift": "09:00 AM - 06:00 PM", "ok": 124, "target": 150, "rej": 2, "status": "RUNNING", "good": False, "tool_pct": 76, "due": None},
+    {"code": "CNC-06", "job": "BEARING CAP - C19", "op": "SWAPNIL CHOUGULE", "shift": "08:00 AM - 05:00 PM", "ok": 150, "target": 150, "rej": 0, "status": "RUNNING", "good": True, "tool_pct": 82, "due": None},
+    {"code": "CNC-07", "job": "INPUT GEAR - G32", "op": "PRAVIN JADHAV", "shift": "09:00 AM - 06:00 PM", "ok": 142, "target": 150, "rej": 1, "status": "RUNNING", "good": True, "tool_pct": 88, "due": "TOOL CHANGE DUE (88%)"},
+    {"code": "CNC-08", "job": "SPINDLE HUB - H08", "op": "SANKET MORE", "shift": "08:00 AM - 05:00 PM", "ok": 146, "target": 150, "rej": 0, "status": "RUNNING", "good": True, "tool_pct": 94, "due": "TOOL CHANGE DUE (94%)"},
+]
+
+parts_pool = [
+    "GEAR BLANK", "VALVE BODY", "PUMP HOUSING", "FLANGE HUB",
+    "BEARING HOUSING", "END COVER", "DRIVE SHAFT", "LOCK RING",
+]
+ops_pool = [
+    "SANYOG KAMBLE", "NITIN KUMBHAR", "VIKAS KADAM", "AMIT PATIL",
+    "RUSHABH SHINDE", "SWAPNIL CHOUGULE", "PRAVIN JADHAV", "SANKET MORE",
+]
+shifts_pool = ["09:00 AM - 06:00 PM", "08:00 AM - 05:00 PM"]
+
+
+def build_default_cards():
+    cards = list(featured_items)
+    for idx in range(9, 41):
+        m_code = f"CNC-{idx:02d}" if idx <= 30 else f"VMC-{idx - 30:02d}"
+        p_name = parts_pool[(idx - 1) % len(parts_pool)]
+        op_name = ops_pool[(idx - 1) % len(ops_pool)]
+        sh_time = shifts_pool[(idx - 1) % len(shifts_pool)]
+        target_q = 150
+        ok_q = min(target_q, 118 + ((idx * 7) % 35))
+        rej_q = 1 if idx % 5 == 0 else (2 if idx % 11 == 0 else 0)
+        tool_p = 45 + ((idx * 9) % 52)
+        is_good = (idx % 4 != 0)
+        due_txt = f"TOOL CHANGE DUE ({tool_p}%)" if tool_p >= 85 else None
+
+        cards.append(
+            {
+                "code": m_code,
+                "job": f"{p_name} - {idx:02d}",
+                "op": op_name,
+                "shift": sh_time,
+                "ok": ok_q,
+                "target": target_q,
+                "rej": rej_q,
+                "status": "RUNNING",
+                "good": is_good,
+                "tool_pct": tool_p,
+                "due": due_txt,
+            }
+        )
+    return cards
+
+
+def load_state():
+    if STATE_FILE.exists():
+        try:
+            data = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+            if isinstance(data, dict) and "cards" in data and "messages" in data:
+                return data
+        except Exception:
+            pass
+    return {
+        "cards": build_default_cards(),
+        "messages": {},
+        "last_sync": datetime.now().strftime("%I:%M:%S %p"),
+    }
+
+
+def save_state(state_obj):
+    state_obj["last_sync"] = datetime.now().strftime("%I:%M:%S %p")
+    STATE_FILE.write_text(json.dumps(state_obj, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
+if "live_state" not in st.session_state:
+    st.session_state.live_state = load_state()
+if "live_running" not in st.session_state:
+    st.session_state.live_running = True
+if "last_tick" not in st.session_state:
+    st.session_state.last_tick = pytime.time()
+
+state_data = st.session_state.live_state
+all_40_cards = state_data["cards"]
+card_messages = state_data["messages"]
 
 st.markdown(
     """
@@ -14,12 +106,31 @@ st.markdown(
         color: #f1f5f9;
     }
     .block-container {
-        padding-top: 1.3rem;
+        padding-top: 1.2rem;
         padding-bottom: 2.5rem;
         max-width: 98%;
     }
     input[type="text"], textarea {
         text-transform: uppercase !important;
+    }
+    .live-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: rgba(16, 185, 129, 0.15);
+        border: 1px solid rgba(16, 185, 129, 0.45);
+        color: #34d399;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 0.75rem;
+        font-weight: 800;
+    }
+    .live-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #10b981;
+        box-shadow: 0 0 8px #10b981;
     }
     .shop-card {
         background: linear-gradient(180deg, #0d1526 0%, #09101d 100%);
@@ -159,61 +270,31 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-featured_items = [
-    {"code": "CNC-01", "job": "GEAR BLANK - B05", "op": "SANYOG KAMBLE", "shift": "09:00 AM - 06:00 PM", "ok": 150, "target": 150, "rej": 0, "status": "RUNNING", "good": True, "tool_pct": 64, "due": None},
-    {"code": "CNC-02", "job": "VALVE BODY - V90", "op": "NITIN KUMBHAR", "shift": "08:00 AM - 05:00 PM", "ok": 150, "target": 150, "rej": 0, "status": "RUNNING", "good": True, "tool_pct": 71, "due": None},
-    {"code": "CNC-03", "job": "PUMP HOUSING - P22", "op": "VIKAS KADAM", "shift": "09:00 AM - 06:00 PM", "ok": 150, "target": 150, "rej": 0, "status": "RUNNING", "good": True, "tool_pct": 58, "due": None},
-    {"code": "CNC-04", "job": "FLANGE HUB - F14", "op": "AMIT PATIL", "shift": "08:00 AM - 05:00 PM", "ok": 149, "target": 150, "rej": 1, "status": "RUNNING", "good": True, "tool_pct": 69, "due": None},
-    {"code": "CNC-05", "job": "SHAFT SLEEVE - S11", "op": "RUSHABH SHINDE", "shift": "09:00 AM - 06:00 PM", "ok": 124, "target": 150, "rej": 2, "status": "RUNNING", "good": False, "tool_pct": 76, "due": None},
-    {"code": "CNC-06", "job": "BEARING CAP - C19", "op": "SWAPNIL CHOUGULE", "shift": "08:00 AM - 05:00 PM", "ok": 150, "target": 150, "rej": 0, "status": "RUNNING", "good": True, "tool_pct": 82, "due": None},
-    {"code": "CNC-07", "job": "INPUT GEAR - G32", "op": "PRAVIN JADHAV", "shift": "09:00 AM - 06:00 PM", "ok": 142, "target": 150, "rej": 1, "status": "RUNNING", "good": True, "tool_pct": 88, "due": "TOOL CHANGE DUE (88%)"},
-    {"code": "CNC-08", "job": "SPINDLE HUB - H08", "op": "SANKET MORE", "shift": "08:00 AM - 05:00 PM", "ok": 146, "target": 150, "rej": 0, "status": "RUNNING", "good": True, "tool_pct": 94, "due": "TOOL CHANGE DUE (94%)"},
-]
-
-parts_pool = [
-    "GEAR BLANK", "VALVE BODY", "PUMP HOUSING", "FLANGE HUB",
-    "BEARING HOUSING", "END COVER", "DRIVE SHAFT", "LOCK RING",
-]
-ops_pool = [
-    "SANYOG KAMBLE", "NITIN KUMBHAR", "VIKAS KADAM", "AMIT PATIL",
-    "RUSHABH SHINDE", "SWAPNIL CHOUGULE", "PRAVIN JADHAV", "SANKET MORE",
-]
-shifts_pool = ["09:00 AM - 06:00 PM", "08:00 AM - 05:00 PM"]
-
-all_40_cards = list(featured_items)
-for idx in range(9, 41):
-    m_code = f"CNC-{idx:02d}" if idx <= 30 else f"VMC-{idx - 30:02d}"
-    p_name = parts_pool[(idx - 1) % len(parts_pool)]
-    op_name = ops_pool[(idx - 1) % len(ops_pool)]
-    sh_time = shifts_pool[(idx - 1) % len(shifts_pool)]
-    target_q = 150
-    ok_q = min(target_q, 118 + ((idx * 7) % 35))
-    rej_q = 1 if idx % 5 == 0 else (2 if idx % 11 == 0 else 0)
-    tool_p = 45 + ((idx * 9) % 52)
-    is_good = (idx % 4 != 0)
-    due_txt = f"TOOL CHANGE DUE ({tool_p}%)" if tool_p >= 85 else None
-
-    all_40_cards.append(
-        {
-            "code": m_code,
-            "job": f"{p_name} - {idx:02d}",
-            "op": op_name,
-            "shift": sh_time,
-            "ok": ok_q,
-            "target": target_q,
-            "rej": rej_q,
-            "status": "RUNNING",
-            "good": is_good,
-            "tool_pct": tool_p,
-            "due": due_txt,
+# --- TOP LIVE HEADER BAR ---
+h1, h2, h3, h4 = st.columns([4.8, 1.5, 1.3, 2.4])
+with h1:
+    st.markdown(f"### ⚙️ SMART SAPRE TECH — LIVE SHOPFLOOR ({len(all_40_cards)} MACHINES)")
+with h2:
+    if st.button("🟢 LIVE: ON" if st.session_state.live_running else "⚪ LIVE: OFF", use_container_width=True):
+        st.session_state.live_running = not st.session_state.live_running
+        st.rerun()
+with h3:
+    if st.button("🔄 RESET DATA", use_container_width=True):
+        fresh = {
+            "cards": build_default_cards(),
+            "messages": {},
+            "last_sync": datetime.now().strftime("%I:%M:%S %p"),
         }
+        st.session_state.live_state = fresh
+        save_state(fresh)
+        st.rerun()
+with h4:
+    st.markdown(
+        f'<div style="text-align:right; padding-top:8px;"><span class="live-pill"><span class="live-dot"></span>SYNC: {state_data.get("last_sync", "--")}</span></div>',
+        unsafe_allow_html=True,
     )
 
-if "card_messages" not in st.session_state:
-    st.session_state.card_messages = {}
-
-st.markdown(f"### ⚙️ SMART SAPRE TECH — LIVE SHOPFLOOR ({len(all_40_cards)} MACHINES)")
-
+# --- RENDER 40 CARDS GRID ---
 cols_per_row = 4
 for row_start in range(0, len(all_40_cards), cols_per_row):
     row_cols = st.columns(cols_per_row)
@@ -221,7 +302,7 @@ for row_start in range(0, len(all_40_cards), cols_per_row):
         code = item["code"]
         pct = min(100, int((item["ok"] / max(item["target"], 1)) * 100))
         rej_cls = "qty-rej-warn" if item["rej"] > 0 else "qty-rej-zero"
-        active_msg = st.session_state.card_messages.get(code)
+        active_msg = card_messages.get(code)
 
         if active_msg == "WHERE ARE YOU?":
             status_banner = '<div class="msg-alert">🚨 WHERE ARE YOU?</div>'
@@ -268,13 +349,16 @@ for row_start in range(0, len(all_40_cards), cols_per_row):
 
             qb1, qb2, qb3 = st.columns([1.3, 1.1, 0.7])
             if qb1.button("🚨 WHERE?", key=f"where_{code}", use_container_width=True):
-                st.session_state.card_messages[code] = "WHERE ARE YOU?"
+                card_messages[code] = "WHERE ARE YOU?"
+                save_state(state_data)
                 st.rerun()
             if qb2.button("🏆 GOOD!", key=f"good_{code}", use_container_width=True):
-                st.session_state.card_messages[code] = "GOOD WORK!"
+                card_messages[code] = "GOOD WORK!"
+                save_state(state_data)
                 st.rerun()
             if qb3.button("✖", key=f"clr_{code}", use_container_width=True):
-                st.session_state.card_messages.pop(code, None)
+                card_messages.pop(code, None)
+                save_state(state_data)
                 st.rerun()
 
             custom_txt = st.text_input(
@@ -286,5 +370,22 @@ for row_start in range(0, len(all_40_cards), cols_per_row):
             if st.button("SEND MESSAGE", key=f"send_{code}", use_container_width=True):
                 clean_msg = custom_txt.strip().upper()
                 if clean_msg:
-                    st.session_state.card_messages[code] = clean_msg
+                    card_messages[code] = clean_msg
+                    save_state(state_data)
                     st.rerun()
+
+# --- LIVE AUTO-TICK EVERY 4 SECONDS ---
+if st.session_state.live_running:
+    now_ts = pytime.time()
+    if now_ts - st.session_state.last_tick >= 4:
+        st.session_state.last_tick = now_ts
+        candidates = [c for c in all_40_cards if c["ok"] < c["target"]]
+        if candidates:
+            for m in random.sample(candidates, k=min(5, len(candidates))):
+                m["ok"] = min(m["target"], m["ok"] + random.choice([1, 1, 2]))
+                m["tool_pct"] = min(99, m["tool_pct"] + random.choice([0, 0, 1]))
+                if m["tool_pct"] >= 85:
+                    m["due"] = f"TOOL CHANGE DUE ({m['tool_pct']}%)"
+        save_state(state_data)
+        pytime.sleep(4)
+        st.rerun()
